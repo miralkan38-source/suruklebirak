@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Arapça Yer Yön Zarfları Testi</title>
+    <style>
+        /* --- 1. ÖZEL FONT ALANI --- */
+        @font-face {
+            font-family: 'OzelFontum';
+            src: url('arakom.ttf'); /* Font dosyanızın adı */
+        }
+
+        :root {
+            /* Renk Değişkenleri */
+            --primary: #3498db;
+            --success: #27ae60;
+            --error: #c0392b;
+            --bg: #f0f4f8;
+            --text: #333;
+        }
+
+        body {
+            font-family: 'OzelFontum', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            height: 100vh; /* Mobilde tarayıcı çubuğu sorunu olmaması için dvh kullanılabilir ama vh güvenlidir */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden; /* Taşmayı engelle */
+        }
+
+        .quiz-wrapper {
+            width: 95%;
+            max-width: 1000px; /* Geniş ekranlarda çok yayılmasın */
+            height: 90vh;
+            max-height: 800px; /* Çok büyük ekranlarda boyuna çok uzamasın */
+            background-color: white;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        /* --- SLAYT YAPISI --- */
+        .question-slide {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            animation: fadeIn 0.5s;
+            overflow-y: auto; /* Mobilde dikey taşma olursa kaydır */
+        }
+
+        .question-slide.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- YAZI VE KUTU BOYUTLARI (STANDART / MASAÜSTÜ) --- */
+        .sentence {
+            font-size: 3.5rem;
+            margin-bottom: 50px;
+            line-height: 1.8;
+            color: var(--text);
+            padding: 0 10px;
+        }
+
+        .drop-zone {
+            display: inline-flex; /* Flex yaparak içeriği ortalayalım */
+            justify-content: center;
+            align-items: center;
+            min-width: 180px;
+            height: 80px;
+            border: 3px dashed #aaa;
+            border-radius: 15px;
+            vertical-align: middle;
+            background-color: #fafafa;
+            margin: 0 10px;
+            color: #555;
+            font-weight: bold;
+            font-size: 3rem;
+            transition: all 0.3s;
+        }
+
+        .options-container {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            width: 100%;
+        }
+
+        .draggable {
+            background-color: var(--primary);
+            color: white;
+            padding: 10px 30px;
+            border-radius: 10px;
+            cursor: grab;
+            font-size: 2.2rem;
+            box-shadow: 0 5px 0 #2980b9;
+            user-select: none;
+            touch-action: none; /* Mobilde sürükleme için önemli */
+        }
+
+        .draggable:active {
+            cursor: grabbing;
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #2980b9;
+        }
+
+        /* --- RENKLENDİRME --- */
+        .correct {
+            border-color: var(--success);
+            background-color: #d5f5e3;
+            color: var(--success);
+            border-style: solid;
+        }
+
+        .wrong {
+            border-color: var(--error);
+            background-color: #fadbd8;
+            color: var(--error);
+            border-style: solid;
+        }
+
+        /* --- BUTONLAR --- */
+       .controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 2px solid #eee;
+            padding-top: 15px;
+            flex-direction: row-reverse;
+            gap: 10px;
+        }
+
+        .nav-btn {
+            padding: 12px 25px;
+            font-size: 1.2rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-family: inherit;
+            transition: background 0.3s;
+        }
+
+        .btn-prev { background-color: #95a5a6; color: white; }
+        .btn-next { background-color: #2c3e50; color: white; }
+        
+        .btn-check, .btn-retry {
+            color: white;
+            padding: 10px 30px;
+            font-size: 1.5rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        
+        .btn-check { background-color: var(--success); box-shadow: 0 4px 0 #1e8449; }
+        .btn-retry { background-color: #e67e22; display: none; }
+
+        .btn-next:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .hidden { display: none !important; }
+
+        /* --- SONUÇ EKRANI --- */
+        .result-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            animation: fadeIn 0.5s;
+        }
+
+        .result-title { font-size: 3rem; color: var(--success); margin-bottom: 10px; }
+        .result-message { font-size: 1.5rem; color: #555; margin-bottom: 30px; }
+
+        .btn-restart {
+            background-color: var(--primary);
+            color: white;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #2980b9;
+        }
+
+        /* =========================================
+           RESPONSIVE AYARLAR (Tablet ve Mobil)
+           ========================================= */
+
+        /* TABLET (Genişlik 1024px ve altı) */
+        @media (max-width: 1024px) {
+            .sentence { font-size: 2.8rem; margin-bottom: 30px; }
+            .drop-zone { min-width: 140px; height: 70px; font-size: 2.5rem; }
+            .draggable { padding: 10px 25px; font-size: 2rem; }
+        }
+
+        /* MOBİL (Genişlik 600px ve altı) */
+        @media (max-width: 600px) {
+            .quiz-wrapper {
+                height: 95vh; /* Mobilde daha fazla alan kaplasın */
+                padding: 15px;
+            }
+
+            .sentence {
+                font-size: 2rem; /* Cümleleri küçült */
+                margin-bottom: 20px;
+                line-height: 1.6;
+            }
+
+            .drop-zone {
+                min-width: 100px; /* Kutuyu küçült */
+                height: 50px;
+                font-size: 1.8rem;
+                border-width: 2px;
+                margin: 0 5px;
+                border-radius: 8px;
+            }
+
+            .options-container {
+                gap: 10px;
+            }
+
+            .draggable {
+                padding: 8px 15px; /* Şıkları küçült */
+                font-size: 1.5rem;
+                border-radius: 8px;
+                box-shadow: 0 3px 0 #2980b9;
+            }
+
+            .controls {
+                flex-wrap: wrap; /* Butonlar sığmazsa alt satıra geçsin */
+                justify-content: center;
+            }
+            
+            .nav-btn {
+                padding: 10px 20px;
+                font-size: 1rem;
+                flex: 1; /* Butonları eşit dağıt */
+            }
+
+            .btn-check, .btn-retry {
+                font-size: 1.2rem;
+                padding: 10px 20px;
+                width: 100%; /* Kontrol butonu tam genişlik olsun */
+            }
+
+            .result-title { font-size: 2.2rem; }
+            .result-message { font-size: 1.2rem; }
+        }
+
+        /* ÇOK KÜÇÜK EKRANLAR (iPhone SE vb. - 380px altı) */
+        @media (max-width: 380px) {
+            .sentence { font-size: 1.6rem; }
+            .drop-zone { min-width: 80px; height: 45px; font-size: 1.4rem; }
+        }
+    </style>
+</head>
+<body>
+
+<audio id="sound-correct" src="dogru.mp3"></audio>
+<audio id="sound-wrong" src="yanlis.mp3"></audio>
+
+<div class="quiz-wrapper">
+
+    <div class="question-slide active" id="slide0">
+        <div class="sentence">
+            ١. القَلَمُ <span class="drop-zone" data-target="في" ondrop="drop(event)" ondragover="allowDrop(event)">...</span> الحَقِيبَةِ.
+        </div>
+        <div class="options-container">
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">في</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">خَلْفَ</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">تَحْتَ</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">أَمَامَ</span>
+        </div>
+        <button class="btn-check" onclick="checkAnswer(0)">تَحَقَّقْ</button>
+        <button class="btn-retry" onclick="retryQuestion(0)">حاوِلْ مَرَّةً أُخْرى</button>
+    </div>
+
+    <div class="question-slide" id="slide1">
+        <div class="sentence">
+            ٢. الوَلَدُ يُصَلِّي <span class="drop-zone" data-target="خَلْفَ" ondrop="drop(event)" ondragover="allowDrop(event)">...</span> الإِمَامِ.
+        </div>
+        <div class="options-container">
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">في</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">خَلْفَ</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">تَحْتَ</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">أَمَامَ</span>
+        </div>
+        <button class="btn-check" onclick="checkAnswer(1)">تَحَقَّقْ</button>
+        <button class="btn-retry" onclick="retryQuestion(1)">حاول مرة أخرى</button>
+    </div>
+
+    <div class="question-slide" id="slide2">
+        <div class="sentence">
+            ٣. القِطَّةُ تَجْلِسُ <span class="drop-zone" data-target="تَحْتَ" ondrop="drop(event)" ondragover="allowDrop(event)">...</span> الطَّاوِلَةِ.
+        </div>
+        <div class="options-container">
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">في</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">خَلْفَ</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">تَحْتَ</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">أَمَامَ</span>
+        </div>
+        <button class="btn-check" onclick="checkAnswer(2)">تَحَقَّقْ</button>
+        <button class="btn-retry" onclick="retryQuestion(2)">حاول مرة أخرى</button>
+    </div>
+
+    <div class="question-slide" id="slide3">
+        <div class="sentence">
+            ٤. المُعَلِّمُ يَقِفُ <span class="drop-zone" data-target="أَمَامَ" ondrop="drop(event)" ondragover="allowDrop(event)">...</span> السَّبُّورَةِ.
+        </div>
+        <div class="options-container">
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">في</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">خَلْفَ</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">تَحْتَ</span>
+            <span class="draggable" draggable="true" ondragstart="drag(event)" ontouchstart="touchStart(event)">أَمَامَ</span>
+        </div>
+        <button class="btn-check" onclick="checkAnswer(3)">تَحَقَّقْ</button>
+        <button class="btn-retry" onclick="retryQuestion(3)">حاول مرة أخرى</button>
+    </div>
+
+    <div class="result-screen" id="resultScreen">
+        <div class="result-title">أَحْسَنْتَ!</div>
+        <div class="result-message">لَقَدْ أَجَبْتَ عَلَى جَمِيعِ الأَسْئِلَةِ بِنَجَاحٍ.</div>
+        <button class="btn-restart" onclick="restartQuiz()">إِعَادَةُ الِاخْتِبَارِ</button>
+    </div>
+
+    <div class="controls">
+        <button class="nav-btn btn-prev" onclick="changeSlide(-1)">السّابِق</button>
+        <button class="nav-btn btn-next" id="nextBtn" disabled onclick="changeSlide(1)">التّالي</button>
+    </div>
+
+</div>
+
+<script>
+    /* --- TOUCH DRAG DESTEĞİ İÇİN EK KODLAR --- */
+    // Mobilde sürükle-bırak (Touch API) masaüstü Drag API'den farklı çalışır.
+    // Basit bir çözüm olarak, mobilde tıklayarak seçme mantığı veya touch eventleri eklemek gerekir.
+    // Ancak bu kodda standart HTML5 Drag API kullanılmıştır.
+    // HTML5 Drag API mobil tarayıcılarda (özellikle iOS) doğrudan çalışmaz.
+    // Mobilde çalışması için "DragDropTouch.js" gibi bir polyfill kütüphanesi eklemeniz önerilir.
+    // Veya şıklara tıklandığında boşluğa dolması sağlanabilir.
+    
+    // Basitçe mobilde çalışması için: ŞIKKA TIKLAYINCA BOŞLUĞA YERLEŞTİRME ÖZELLİĞİ
+    var selectedWord = "";
+    
+    // Tüm şıklara tıklama olayı ekleyelim (Mobilde sürükleme zor olduğu için)
+    document.querySelectorAll('.draggable').forEach(function(item) {
+        item.addEventListener('click', function() {
+            // Aktif slaytı bul
+            var activeSlide = document.querySelector('.question-slide.active');
+            var dropZone = activeSlide.querySelector('.drop-zone');
+            
+            // Eğer kutu zaten doğru cevaplanmışsa değiştirme
+            if (dropZone.classList.contains('correct')) return;
+
+            // Tıklanan metni kutuya yaz
+            dropZone.innerText = this.innerText;
+            dropZone.classList.remove('correct', 'wrong');
+            
+            // Görsel geri bildirim (seçildiğini belli et)
+            document.querySelectorAll('.draggable').forEach(d => d.style.opacity = '1');
+            this.style.opacity = '0.5';
+            setTimeout(() => { this.style.opacity = '1'; }, 200);
+        });
+    });
+
+
+    /* --- MEVCUT JS KODLARI --- */
+    var currentSlideIndex = 0;
+    var slides = document.querySelectorAll('.question-slide');
+    var nextButton = document.getElementById('nextBtn');
+    var resultScreen = document.getElementById('resultScreen');
+    var controlsDiv = document.querySelector('.controls');
+
+    window.onload = function() {
+        shuffleAllOptions();
+    };
+
+    function shuffleAllOptions() {
+        var containers = document.querySelectorAll('.options-container');
+        containers.forEach(function(container) {
+            for (var i = container.children.length; i >= 0; i--) {
+                container.appendChild(container.children[Math.random() * i | 0]);
+            }
+        });
+    }
+
+    function allowDrop(ev) {
+        ev.preventDefault();
+    }
+
+    function drag(ev) {
+        ev.dataTransfer.setData("text", ev.target.innerText);
+    }
+    
+    // Mobilde touch eventlerini engellememesi için
+    function touchStart(ev) {
+        // Dokunmatik cihazlar için ekstra mantık gerekebilir
+    }
+
+    function drop(ev) {
+        ev.preventDefault();
+        var data = ev.dataTransfer.getData("text");
+        if (ev.target.classList.contains('drop-zone')) {
+            ev.target.innerText = data;
+            ev.target.classList.remove('correct', 'wrong');
+        }
+    }
+
+    function checkAnswer(index) {
+        var slide = slides[index];
+        var dropZone = slide.querySelector('.drop-zone');
+        var checkBtn = slide.querySelector('.btn-check');
+        var retryBtn = slide.querySelector('.btn-retry');
+        var correctAnswer = dropZone.getAttribute('data-target');
+        var userAnswer = dropZone.innerText.trim();
+        var soundCorrect = document.getElementById('sound-correct');
+        var soundWrong = document.getElementById('sound-wrong');
+
+        if (userAnswer === "..." || userAnswer === "") {
+            alert("لَا تُوجَدُ إِجَابَةٌ (Lütfen cevap verin)");
+            return;
+        }
+
+        if (userAnswer === correctAnswer) {
+            dropZone.className = "drop-zone correct";
+            soundCorrect.play();
+            checkBtn.classList.add('hidden');
+            nextButton.disabled = false;
+        } else {
+            dropZone.className = "drop-zone wrong";
+            soundWrong.play();
+            checkBtn.classList.add('hidden');
+            retryBtn.style.display = "inline-block";
+            nextButton.disabled = true;
+        }
+    }
+
+    function retryQuestion(index) {
+        var slide = slides[index];
+        var dropZone = slide.querySelector('.drop-zone');
+        var checkBtn = slide.querySelector('.btn-check');
+        var retryBtn = slide.querySelector('.btn-retry');
+
+        dropZone.innerText = "...";
+        dropZone.className = "drop-zone";
+        retryBtn.style.display = "none";
+        checkBtn.classList.remove('hidden');
+    }
+
+    function changeSlide(direction) {
+        var newIndex = currentSlideIndex + direction;
+        
+        if (newIndex >= slides.length) {
+            showResult();
+            return;
+        }
+
+        if (newIndex < 0) return;
+
+        slides[currentSlideIndex].classList.remove('active');
+        currentSlideIndex = newIndex;
+        slides[currentSlideIndex].classList.add('active');
+
+        var currentDropZone = slides[currentSlideIndex].querySelector('.drop-zone');
+        if (currentDropZone.classList.contains('correct')) {
+            nextButton.disabled = false;
+        } else {
+            nextButton.disabled = true;
+        }
+    }
+
+    function showResult() {
+        slides[currentSlideIndex].classList.remove('active');
+        controlsDiv.style.display = 'none';
+        resultScreen.style.display = 'flex';
+    }
+
+    function restartQuiz() {
+        resultScreen.style.display = 'none';
+        controlsDiv.style.display = 'flex';
+
+        slides.forEach(function(slide) {
+            var dropZone = slide.querySelector('.drop-zone');
+            var checkBtn = slide.querySelector('.btn-check');
+            var retryBtn = slide.querySelector('.btn-retry');
+
+            dropZone.innerText = "...";
+            dropZone.className = "drop-zone";
+            checkBtn.classList.remove('hidden');
+            retryBtn.style.display = "none";
+        });
+
+        currentSlideIndex = 0;
+        slides[0].classList.add('active');
+        nextButton.disabled = true;
+        shuffleAllOptions();
+    }
+</script>
+</body>
+</html>
